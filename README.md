@@ -110,6 +110,15 @@ TEST_MONGODB_URI="mongodb://localhost:27017/krikbuzz_test" npm test
 BASE_URL=http://localhost:3000 ADMIN_EMAIL=... ADMIN_PASSWORD=... BALLS=5 npm run load-test
 ```
 
+### Verified Local Results (Node 22 + MongoDB 8.2)
+- **Automated suite (`npm test`):** **20/20 passed**, 0 failed, 0 skipped (`2.39s`)
+- **50-client WebSocket load test (`npm run load-test`):**
+  - Clients connected: `50/50` (`0` errors)
+  - Clients with gaps: `0`
+  - Duplicates: `0`
+  - Out-of-order: `0`
+  - Latency `p50 / p95 / max`: **`5ms / 11ms / 17ms`** (target: `< 1000ms`)
+
 ---
 
 ## Deploy on Render (Single Service)

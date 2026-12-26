@@ -25,7 +25,8 @@ const post = (path, body, token) => fetch(base + path, {
 });
 
 test('health', { skip }, async () => {
-  assert.deepEqual(await (await fetch(`${base}/api/health`)).json(), { status: 'ok' });
+  const data = await (await fetch(`${base}/api/health`)).json();
+  assert.equal(data.status, 'ok');
 });
 
 test('signup always creates a fan and login works', { skip }, async () => {

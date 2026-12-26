@@ -33,7 +33,7 @@ export function createApp(db, secret, { simulator = null, hub = null } = {}) {
   });
 
   const chatService = createChatService({ db, hub });
-  const askLimiter = createRateLimiter({ maxRequests: 12, windowMs: 30_000, minIntervalMs: 800 });
+  const askLimiter = createRateLimiter({ maxRequests: 20, windowMs: 10_000, minIntervalMs: 0 });
 
   async function resolveMatchCycle(matchId) {
     if (simulator && simulator.getState().matchId === matchId) {

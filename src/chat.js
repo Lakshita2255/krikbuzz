@@ -30,6 +30,15 @@ export function createChatService({ db, hub }) {
   }
 
   async function postMessage({ matchId, user, text }) {
+    const mod = moderateMessage(text);
+    if (!mod.allowed) {
+      return {
+        status: mod.flagged ? 422 : 400,
+        error: mod.reason,
+        flagged: Boolean(mod.flagged),
+      };
+    }
+
     const rate = limiter.check(`${matchId}:${user.sub}`);
     if (!rate.allowed) {
       return {
@@ -39,15 +48,6 @@ export function createChatService({ db, hub }) {
             ? `Slow down! Wait ${Math.ceil(rate.retryAfterMs / 1000)}s before sending again.`
             : `Rate limit reached. Try again in ${Math.ceil(rate.retryAfterMs / 1000)}s.`,
         retryAfterMs: rate.retryAfterMs,
-      };
-    }
-
-    const mod = moderateMessage(text);
-    if (!mod.allowed) {
-      return {
-        status: mod.flagged ? 422 : 400,
-        error: mod.reason,
-        flagged: Boolean(mod.flagged),
       };
     }
 
