@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../api.js';
 
+function initials(name = 'F') {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('');
+}
+
 export default function ChatTab({ matchId, messages, session, onOpenAuth }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -51,37 +60,43 @@ export default function ChatTab({ matchId, messages, session, onOpenAuth }) {
     <div className="card">
       <div className="section-head">
         <h2 className="section-title">Live Fan Chat</h2>
-        <span className="tag">Moderated · Rate-limited</span>
+        <span className="tag">5 msgs / 10s · AI moderated</span>
       </div>
 
       <div className="chat-log">
         {messages.length === 0 ? (
-          <div className="empty-state">No chat messages yet. Say hello to the stadium!</div>
+          <div className="empty-state">Quiet in the stands! Start the conversation.</div>
         ) : (
-          messages.map((m) => (
-            <div className="chat-msg" key={m.id}>
-              <div className="chat-msg-head">
-                <span className={`chat-name ${m.role === 'admin' ? 'admin' : ''}`}>
-                  {m.name} {m.role === 'admin' && '· ADMIN'}
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontSize: 10 }}>
-                    {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                  {session?.user?.role === 'admin' && (
-                    <button
-                      className="btn btn-danger btn-sm"
-                      style={{ padding: '2px 6px', fontSize: 10 }}
-                      onClick={() => handleDelete(m.id)}
-                    >
-                      Delete
-                    </button>
-                  )}
+          messages.map((m) => {
+            const mine = session?.user?.id === m.userId;
+            return (
+              <div className={`chat-row ${mine ? 'mine' : ''}`} key={m.id}>
+                <div className={`avatar ${m.role === 'admin' ? 'admin' : ''}`}>
+                  {initials(m.name)}
+                </div>
+                <div className="chat-bubble">
+                  <div className="chat-head">
+                    <span className={`chat-name ${m.role === 'admin' ? 'admin' : ''}`}>
+                      {m.name} {m.role === 'admin' && '· ADMIN'}
+                    </span>
+                    <span className="chat-time">
+                      {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                    {session?.user?.role === 'admin' && (
+                      <button
+                        className="btn btn-danger btn-sm"
+                        style={{ padding: '1px 6px', fontSize: 10, marginLeft: 'auto' }}
+                        onClick={() => handleDelete(m.id)}
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                  <div className="chat-text">{m.text}</div>
                 </div>
               </div>
-              <div className="chat-text">{m.text}</div>
-            </div>
-          ))
+            );
+          })
         )}
         <div ref={endRef} />
       </div>
@@ -89,9 +104,10 @@ export default function ChatTab({ matchId, messages, session, onOpenAuth }) {
       <form className="input-row" onSubmit={handleSend}>
         <input
           className="input"
+          aria-label="Send a message to fan chat"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={session ? 'Cheer your team… (no links or abuse)' : 'Sign in to join fan chat…'}
+          placeholder={session ? 'Say something about the match…' : 'Sign in to join fan chat…'}
           maxLength={240}
         />
         <button className="btn btn-primary" type="submit" disabled={sending || (session && !text.trim())}>
@@ -99,7 +115,7 @@ export default function ChatTab({ matchId, messages, session, onOpenAuth }) {
         </button>
       </form>
 
-      {error && <div className="alert err">{error}</div>}
+      {error && <div className="alert err" aria-live="polite">{error}</div>}
     </div>
   );
 }

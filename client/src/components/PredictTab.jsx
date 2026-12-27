@@ -2,9 +2,9 @@ import { useEffect, useState, useCallback } from 'react';
 import { apiRequest } from '../api.js';
 
 const BUCKET_OPTIONS = [
-  { value: '0-5', label: 'Quiet Over' },
-  { value: '6-10', label: 'Balanced Over' },
-  { value: '11+', label: 'Big Over' },
+  { value: '0-5', label: 'Quiet Over', desc: 'Tight bowling' },
+  { value: '6-10', label: 'Balanced Over', desc: 'Steady scoring' },
+  { value: '11+', label: 'Big Over', desc: 'Boundaries fly' },
 ];
 
 export default function PredictTab({ matchId, scoreboard, session, onOpenAuth, latestScoreEvent }) {
@@ -63,7 +63,7 @@ export default function PredictTab({ matchId, scoreboard, session, onOpenAuth, l
           bucket: selected,
         },
       });
-      setFeedback({ type: 'ok', text: `Locked in "${selected}" runs for ${nextOver.label}! (+10 exact, +3 adjacent)` });
+      setFeedback({ type: 'ok', text: `Locked "${selected}" runs for ${nextOver.label}! (+10 exact, +3 adjacent)` });
       setSelected('');
       await loadData();
     } catch (err) {
@@ -78,7 +78,7 @@ export default function PredictTab({ matchId, scoreboard, session, onOpenAuth, l
       <div className="card">
         <div className="section-head">
           <h2 className="section-title">
-            {nextOver ? `Predict Runs in ${nextOver.label}` : 'Predictions Closed'}
+            {nextOver ? `Predict ${nextOver.label} Runs` : 'Predictions Closed'}
           </h2>
           <span className="tag grounded">+10 exact · +3 next</span>
         </div>
@@ -89,15 +89,14 @@ export default function PredictTab({ matchId, scoreboard, session, onOpenAuth, l
           </div>
         ) : alreadyPredicted ? (
           <div className="alert ok">
-            You already predicted <strong>{alreadyPredicted.choice} runs</strong> for{' '}
-            {nextOver.label}. Waiting for the over to finish!
+            You locked in <strong>{alreadyPredicted.bucket ?? alreadyPredicted.choice} runs</strong> for{' '}
+            {nextOver.label}. Auto-scores when the over completes!
           </div>
         ) : (
           <>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
-              Pick how many runs <strong>{scoreboard.team}</strong> will score in{' '}
-              <strong>{nextOver.label}</strong> (Innings {nextOver.innings}). Locks as soon as{' '}
-              {nextOver.label} begins.
+            <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              How many runs will <strong>{scoreboard.teamName}</strong> score in{' '}
+              <strong>{nextOver.label}</strong> (Innings {nextOver.innings})? Locks automatically when the over starts.
             </p>
             <div className="bucket-grid">
               {BUCKET_OPTIONS.map((opt) => (
@@ -108,51 +107,53 @@ export default function PredictTab({ matchId, scoreboard, session, onOpenAuth, l
                 >
                   <div className="bucket-range">{opt.value}</div>
                   <div className="bucket-label">{opt.label}</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{opt.desc}</div>
                 </button>
               ))}
             </div>
-            <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
               <button
                 className="btn btn-primary"
                 disabled={submitting || !selected}
                 onClick={submitPrediction}
               >
-                {!session ? 'Sign in to Predict' : submitting ? 'Locking in…' : 'Lock Prediction'}
+                {!session ? 'Sign in to Predict' : submitting ? 'Locking…' : 'Lock Prediction'}
               </button>
             </div>
           </>
         )}
 
-        {feedback && <div className={`alert ${feedback.type}`}>{feedback.text}</div>}
+        {feedback && <div className={`alert ${feedback.type}`} aria-live="polite">{feedback.text}</div>}
       </div>
 
       {session && (
         <div className="card">
           <div className="section-head">
-            <h2 className="section-title">Your Predictions</h2>
-            <span className="tag">{myPredictions.length} total</span>
+            <h2 className="section-title">Your History</h2>
+            <span className="tag">{myPredictions.length} picks</span>
           </div>
           {myPredictions.length === 0 ? (
-            <div className="empty-state">No predictions placed yet. Pick the next over above!</div>
+            <div className="empty-state">No predictions yet. Pick the next over above to earn points!</div>
           ) : (
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Cycle</th>
                     <th>Over</th>
                     <th>Pick</th>
                     <th>Actual</th>
-                    <th className="num">Status</th>
+                    <th className="num">Result</th>
                   </tr>
                 </thead>
                 <tbody>
                   {myPredictions.map((p) => (
                     <tr key={p.id}>
-                      <td>#{p.cycle}</td>
-                      <td>I{p.innings} · {p.overLabel}</td>
-                      <td style={{ fontFamily: 'var(--mono)' }}>{p.choice}</td>
-                      <td style={{ fontFamily: 'var(--mono)' }}>
+                      <td>
+                        <strong>I{p.innings} · {p.overLabel}</strong>
+                        <span style={{ color: 'var(--text-muted)', fontSize: 11, marginLeft: 6 }}>C#{p.cycle}</span>
+                      </td>
+                      <td style={{ fontFamily: 'var(--mono)' }}>{p.bucket ?? p.choice}</td>
+                      <td style={{ fontFamily: 'var(--mono)', color: 'var(--text-secondary)' }}>
                         {p.scored ? `${p.actualRuns} (${p.actualBucket})` : '—'}
                       </td>
                       <td className="num">
@@ -161,7 +162,7 @@ export default function PredictTab({ matchId, scoreboard, session, onOpenAuth, l
                         ) : p.correct ? (
                           <span className="status-won">+{p.points} pts</span>
                         ) : p.adjacent ? (
-                          <span className="status-pending">+{p.points} (close)</span>
+                          <span className="status-close">+{p.points} close</span>
                         ) : (
                           <span className="status-lost">0 pts</span>
                         )}
@@ -181,15 +182,15 @@ export default function PredictTab({ matchId, scoreboard, session, onOpenAuth, l
           <button className="btn btn-sm" onClick={loadData}>Refresh</button>
         </div>
         {leaderboard.length === 0 ? (
-          <div className="empty-state">No predictions on the board yet — be the first!</div>
+          <div className="empty-state">No predictors on the board yet — claim the #1 spot!</div>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>#</th>
+                  <th style={{ width: 42 }}>#</th>
                   <th>Fan</th>
-                  <th className="num">W/T</th>
+                  <th className="num">Exact</th>
                   <th className="num">Acc</th>
                   <th className="num">Pts</th>
                 </tr>
@@ -197,16 +198,20 @@ export default function PredictTab({ matchId, scoreboard, session, onOpenAuth, l
               <tbody>
                 {leaderboard.map((row) => (
                   <tr key={row.userId}>
-                    <td style={{ fontFamily: 'var(--mono)' }}>{row.rank}</td>
+                    <td>
+                      <span className={`rank-badge ${row.rank <= 3 ? `r${row.rank}` : ''}`}>
+                        {row.rank}
+                      </span>
+                    </td>
                     <td>
                       <strong>{row.name}</strong>
                       {session?.user?.id === row.userId && (
-                        <span className="tag grounded" style={{ marginLeft: 6 }}>You</span>
+                        <span className="tag grounded" style={{ marginLeft: 8 }}>You</span>
                       )}
                     </td>
                     <td className="num">{row.correct}/{row.scored}</td>
                     <td className="num">{row.accuracy}%</td>
-                    <td className="num"><strong>{row.points}</strong></td>
+                    <td className="num"><strong style={{ color: 'var(--accent-bright)' }}>{row.points}</strong></td>
                   </tr>
                 ))}
               </tbody>

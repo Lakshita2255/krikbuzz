@@ -8,8 +8,15 @@ function ballBadgeClass(b) {
   return 'ball-pill';
 }
 
+function outcomeClass(b) {
+  if (b.wicket) return 'outcome-wicket';
+  if (b.runs === 6 && !b.extra) return 'outcome-six';
+  if (b.runs === 4 && !b.extra) return 'outcome-four';
+  return '';
+}
+
 export default function LiveTab({ scoreboard, balls, summary, highlights = [], voiceEnabled, onToggleVoice }) {
-  const [view, setView] = useState('feed'); // 'feed' | 'scorecard'
+  const [view, setView] = useState('feed');
   const [innTab, setInnTab] = useState(scoreboard?.activeInnings || 1);
 
   const selectedInn = scoreboard?.inningsSummary?.[innTab] || scoreboard?.inningsSummary?.[1];
@@ -17,16 +24,19 @@ export default function LiveTab({ scoreboard, balls, summary, highlights = [], v
   return (
     <>
       {summary && (
-        <div className="card ai-box" aria-live="polite">
-          <div className="section-head">
+        <div className="card ai-card mobile-only-ai" aria-live="polite">
+          <div className="section-head" style={{ marginBottom: 8 }}>
             <h2 className="section-title">AI Match Overview</h2>
             <span className="tag grounded">DB-grounded</span>
           </div>
           <p className="ai-text">{summary}</p>
           {highlights.length > 0 && (
-            <ul style={{ margin: '10px 0 0', paddingLeft: 18, fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.55 }}>
+            <ul className="highlights-list">
               {highlights.slice(0, 3).map((h, i) => (
-                <li key={i}>{h}</li>
+                <li key={i}>
+                  <span className="hl-dot" />
+                  <span>{h}</span>
+                </li>
               ))}
             </ul>
           )}
@@ -35,30 +45,35 @@ export default function LiveTab({ scoreboard, balls, summary, highlights = [], v
 
       <div className="card">
         <div className="section-head">
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div className="segmented" role="tablist" aria-label="Live View Toggle">
             <button
-              className={`btn btn-sm ${view === 'feed' ? 'btn-primary' : ''}`}
+              role="tab"
+              aria-selected={view === 'feed'}
+              className={`seg-btn ${view === 'feed' ? 'active' : ''}`}
               onClick={() => setView('feed')}
             >
               Ball-by-Ball
             </button>
             <button
-              className={`btn btn-sm ${view === 'scorecard' ? 'btn-primary' : ''}`}
+              role="tab"
+              aria-selected={view === 'scorecard'}
+              className={`seg-btn ${view === 'scorecard' ? 'active' : ''}`}
               onClick={() => {
                 setInnTab(scoreboard?.activeInnings || 1);
                 setView('scorecard');
               }}
             >
-              Scorecard
+              Full Scorecard
             </button>
           </div>
+
           {'speechSynthesis' in window && (
             <button
               className={`btn btn-sm ${voiceEnabled ? 'btn-primary' : ''}`}
               onClick={onToggleVoice}
-              title="Toggle voice commentary readout"
+              title="Speak fours, sixes, and wickets aloud"
             >
-              {voiceEnabled ? 'Voice: ON' : 'Voice: OFF'}
+              {voiceEnabled ? '🔊 Voice ON' : '🔈 Voice'}
             </button>
           )}
         </div>
@@ -66,42 +81,44 @@ export default function LiveTab({ scoreboard, balls, summary, highlights = [], v
         {view === 'feed' ? (
           <div className="ball-list">
             {balls.length === 0 ? (
-              <div className="empty-state">No deliveries bowled yet in this cycle.</div>
+              <div className="empty-state">Waiting for the first delivery of this cycle…</div>
             ) : (
               balls.map((b) => (
-                <div className="ball-item" key={b.seq}>
+                <article className={`ball-item ${outcomeClass(b)}`} key={b.seq}>
                   <span className="ball-over">
                     {b.over}.{b.ball}
                   </span>
                   <span className={ballBadgeClass(b)}>{b.label}</span>
-                  <div className="ball-desc">
-                    <div className="ball-meta-line">
+                  <div className="ball-body">
+                    <div className="ball-meta">
                       <span>
                         <strong>{b.bowler}</strong> to <strong>{b.batter}</strong>
                       </span>
-                      <span style={{ fontFamily: 'var(--mono)' }}>
-                        #{b.seq} · {b.commentarySource === 'template' ? 'cached' : 'AI'}
+                      <span className="meta-pill" style={{ padding: '1px 7px', fontSize: 10 }}>
+                        #{b.seq} · {b.commentarySource === 'template' ? 'live' : 'AI'}
                       </span>
                     </div>
-                    <div>{b.commentary || `${b.totalRuns} run${b.totalRuns === 1 ? '' : 's'}`}</div>
+                    <div className="ball-commentary">
+                      {b.commentary || `${b.totalRuns} run${b.totalRuns === 1 ? '' : 's'}`}
+                    </div>
                   </div>
-                </div>
+                </article>
               ))
             )}
           </div>
         ) : (
           <div>
-            <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+            <div className="segmented" style={{ marginBottom: 14 }}>
               {[1, 2].map((num) => {
                 const info = scoreboard?.inningsSummary?.[num];
                 if (!info) return null;
                 return (
                   <button
                     key={num}
-                    className={`btn btn-sm ${innTab === num ? 'btn-primary' : ''}`}
+                    className={`seg-btn ${innTab === num ? 'active' : ''}`}
                     onClick={() => setInnTab(num)}
                   >
-                    {info.team} ({info.runs}/{info.wickets})
+                    {info.team} · {info.runs}/{info.wickets}
                   </button>
                 );
               })}
@@ -134,11 +151,9 @@ export default function LiveTab({ scoreboard, balls, summary, highlights = [], v
                             <td>
                               <strong>{p.name}</strong>
                               {p.out ? (
-                                <span style={{ color: 'var(--text-dim)', marginLeft: 6, fontSize: 11 }}>
-                                  {p.dismissal}
-                                </span>
+                                <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>{p.dismissal}</div>
                               ) : (
-                                <span style={{ color: 'var(--emerald)', marginLeft: 6, fontSize: 11 }}>*</span>
+                                <span style={{ color: 'var(--accent-bright)', marginLeft: 5, fontWeight: 800 }}>*</span>
                               )}
                             </td>
                             <td className="num"><strong>{p.runs}</strong></td>
@@ -153,9 +168,11 @@ export default function LiveTab({ scoreboard, balls, summary, highlights = [], v
                   </table>
                 </div>
 
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', margin: '10px 0 14px' }}>
-                  Extras: <strong>{selectedInn.extras.total}</strong> (w {selectedInn.extras.wides}, nb{' '}
-                  {selectedInn.extras.noBalls}, b {selectedInn.extras.byes}, lb {selectedInn.extras.legByes})
+                <div className="extras-bar">
+                  Extras: <strong>{selectedInn.extras.total}</strong>{' '}
+                  <span style={{ color: 'var(--text-muted)' }}>
+                    (w {selectedInn.extras.wides}, nb {selectedInn.extras.noBalls}, b {selectedInn.extras.byes}, lb {selectedInn.extras.legByes})
+                  </span>
                 </div>
 
                 <div className="table-wrap">

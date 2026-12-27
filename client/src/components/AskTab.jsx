@@ -3,9 +3,9 @@ import { apiRequest } from '../api.js';
 
 const SUGGESTIONS = [
   "What's the current score?",
-  'What is the target and required rate?',
-  'Who is the top batter?',
+  'Who is the top scorer?',
   'Who is the top bowler?',
+  'What is the target and required rate?',
   'How many sixes and fours?',
   'Give me a match summary',
   'Who will win the 2030 World Cup?',
@@ -70,14 +70,13 @@ export default function AskTab({ matchId }) {
   }
 
   return (
-    <div className="card">
+    <div className="card ai-card">
       <div className="section-head">
-        <h2 className="section-title">Ask the Match (Grounded AI)</h2>
+        <h2 className="section-title">Ask the Match</h2>
         <span className="tag grounded">Zero hallucination</span>
       </div>
-      <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--text-muted)' }}>
-        Numbers always come from fixed database queries — never invented by the model. Off-topic or
-        unrecorded questions are refused.
+      <p style={{ margin: '0 0 14px', fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+        Every stat is fetched from live database queries — never invented by the model. Out-of-scope questions are refused safely.
       </p>
 
       <div className="suggest-row">
@@ -105,52 +104,58 @@ export default function AskTab({ matchId }) {
           aria-label="Ask a question about the match"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask about score, run rate, wickets, top scorer, over 3…"
+          placeholder="Ask about score, top scorer, wickets, over 3…"
         />
         {SpeechRec && (
           <button
-            className={`btn ${listening ? 'btn-danger' : ''}`}
+            className={`btn btn-icon ${listening ? 'btn-danger' : ''}`}
             type="button"
             onClick={startVoiceInput}
             aria-label="Ask by voice"
             title="Voice Ask the match"
           >
-            {listening ? 'Listening…' : 'Mic'}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" x2="12" y1="19" y2="22" />
+            </svg>
           </button>
         )}
         <button className="btn btn-primary" type="submit" disabled={loading || !question.trim()}>
-          {loading ? 'Checking…' : 'Ask'}
+          {loading ? '…' : 'Ask'}
         </button>
       </form>
 
-      {error && <div className="alert err">{error}</div>}
+      {error && <div className="alert err" aria-live="polite">{error}</div>}
 
       {history.length === 0 ? (
-        <div className="empty-state">Tap a quick question above or type your own!</div>
+        <div className="empty-state">Tap any quick prompt above or ask your own question.</div>
       ) : (
-        history.map((item) => (
-          <div className="qa-item" key={item.id}>
-            <div className="qa-q">Q: {item.question}</div>
-            <div className="qa-a">{item.answer}</div>
-            <div className="qa-meta">
-              {item.refused ? (
-                <span className="tag refused">Refused (out of scope)</span>
-              ) : (
-                <span className="tag grounded">Grounded: {item.sourceQuery}</span>
-              )}
-              <span className="tag">intent: {item.intent}</span>
-              {'speechSynthesis' in window && (
-                <button
-                  className="btn btn-sm btn-ghost"
-                  style={{ padding: '2px 6px', fontSize: 11 }}
-                  onClick={() => speak(item.answer)}
-                >
-                  Listen
-                </button>
-              )}
+        <div className="qa-list">
+          {history.map((item) => (
+            <div className="qa-item" key={item.id}>
+              <div className="qa-q">{item.question}</div>
+              <div className="qa-a">{item.answer}</div>
+              <div className="qa-meta">
+                {item.refused ? (
+                  <span className="tag refused">Refused · out of scope</span>
+                ) : (
+                  <span className="tag grounded">Source: {item.sourceQuery}</span>
+                )}
+                <span className="tag">intent: {item.intent}</span>
+                {'speechSynthesis' in window && (
+                  <button
+                    className="btn btn-sm btn-ghost"
+                    style={{ padding: '2px 8px', fontSize: 11, marginLeft: 'auto' }}
+                    onClick={() => speak(item.answer)}
+                  >
+                    Listen
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        ))
+          ))}
+        </div>
       )}
     </div>
   );
